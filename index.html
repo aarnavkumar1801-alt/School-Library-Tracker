@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BookNest — School Librarian Student &amp; Borrowing Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .modal-backdrop {
+      animation: fadeIn 0.16s ease-out;
+    }
+    .modal-panel {
+      animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">BookNest Library</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Student Profiles &amp; Borrowing Tracker</p>
+        </div>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="openDataModalBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+          Backup / CSV
+        </button>
+        <button id="openAddStudentBtn" type="button" class="px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+          + Add Child
+        </button>
+        <button id="openCheckoutBtn" type="button" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+          + Lend Book
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+    <!-- Summary KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6" aria-label="Library overview">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Registered Kids</div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="statStudents" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">Profiles</span>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Books Checked Out</div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="statActive" class="text-2xl sm:text-3xl font-extrabold text-sky-700">0</span>
+          <span class="text-xs font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">Active</span>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Overdue Books</div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="statOverdue" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0</span>
+          <span class="text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">Action Needed</span>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Books Returned</div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="statReturned" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0</span>
+          <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Completed</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- View Tabs & Search Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+      <div class="inline-flex bg-slate-200/70 p-1 rounded-xl self-start" role="tablist">
+        <button id="tabLoans" type="button" role="tab" aria-selected="true" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition-all cursor-pointer">
+          Borrowing Desk
+        </button>
+        <button id="tabStudents" type="button" role="tab" aria-selected="false" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+          Children Directory
+        </button>
+      </div>
+
+      <!-- Search & Filter Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 sm:flex-initial">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+          <input id="globalSearch" type="search" placeholder="Search child, grade, book, author..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500">
+        </div>
+
+        <select id="gradeFilter" aria-label="Filter by grade" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer">
+          <option value="all">All Grades</option>
+          <option value="Grade 1">Grade 1</option>
+          <option value="Grade 2">Grade 2</option>
+          <option value="Grade 3">Grade 3</option>
+          <option value="Grade 4">Grade 4</option>
+          <option value="Grade 5">Grade 5</option>
+          <option value="Grade 6">Grade 6</option>
+          <option value="Grade 7">Grade 7</option>
+          <option value="Grade 8">Grade 8</option>
+        </select>
+
+        <select id="statusFilter" aria-label="Filter by borrowing status" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer">
+          <option value="all">All Statuses</option>
+          <option value="borrowed">Currently Out</option>
+          <option value="overdue">Overdue Only</option>
+          <option value="returned">Returned</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- TAB 1: BORROWING DESK (LOANS LEDGER) -->
+    <section id="viewLoans" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-4">Child</th>
+              <th class="py-3.5 px-4">Book Details</th>
+              <th class="py-3.5 px-4">Borrowed / Due</th>
+              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="loansTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+      <div id="loansEmptyState" class="hidden py-12 px-4 text-center">
+        <div class="text-3xl mb-2">📚</div>
+        <h3 class="font-bold text-slate-800">No borrowing records yet</h3>
+        <p class="text-sm text-slate-500 mt-1">Click <strong>+ Add Child</strong> to register your first student, then <strong>+ Lend Book</strong> to start tracking checkouts.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHILDREN DIRECTORY -->
+    <section id="viewStudents" class="hidden">
+      <div id="studentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+      <div id="studentsEmptyState" class="hidden bg-white rounded-2xl border border-slate-200 py-12 px-4 text-center">
+        <div class="text-3xl mb-2">👧🏽👦🏻</div>
+        <h3 class="font-bold text-slate-800">No children found</h3>
+        <p class="text-sm text-slate-500 mt-1">Adjust your search or click <strong>+ Add Child</strong> to register a new student.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================ -->
+  <!-- MODAL 1: CHILD COMPLETE PROFILE & BORROWING RECORD           -->
+  <!-- ============================================================ -->
+  <div id="profileModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="modal-panel bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <!-- Header -->
+      <div class="px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/80">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div id="profAvatar" class="w-12 h-12 rounded-2xl font-bold text-lg flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="profName" class="font-bold text-xl text-slate-900 truncate"></h2>
+            </div>
+            <p id="profMeta" class="text-sm text-slate-500 mt-0.5"></p>
+          </div>
+        </div>
+        <button id="closeProfileModalBtn" type="button" aria-label="Close profile" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-6 overflow-y-auto space-y-6 flex-1">
+        <!-- Student Details Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 rounded-2xl p-4 border border-slate-200/80 text-sm">
+          <div>
+            <span class="text-xs font-semibold uppercase text-slate-400 block">Parent / Guardian</span>
+            <span id="profParent" class="font-semibold text-slate-800"></span>
+          </div>
+          <div>
+            <span class="text-xs font-semibold uppercase text-slate-400 block">Contact Phone &amp; Email</span>
+            <span id="profContact" class="font-semibold text-slate-800"></span>
+          </div>
+          <div>
+            <span class="text-xs font-semibold uppercase text-slate-400 block">Reading Level &amp; Favorite Genres</span>
+            <span id="profReading" class="font-medium text-slate-700"></span>
+          </div>
+          <div>
+            <span class="text-xs font-semibold uppercase text-slate-400 block">Homeroom / Borrowing Limit</span>
+            <span id="profLimit" class="font-medium text-slate-700"></span>
+          </div>
+          <div class="sm:col-span-2 pt-2 border-t border-slate-200/70">
+            <span class="text-xs font-semibold uppercase text-slate-400 block">Librarian Notes</span>
+            <p id="profNotes" class="text-slate-700 mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- Profile Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="profLendBookBtn" type="button" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-sm font-semibold shadow-sm cursor-pointer">
+              + Lend Book to Child
+            </button>
+            <button id="profEditBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold cursor-pointer">
+              Edit Info
+            </button>
+          </div>
+          <button id="profDeleteBtn" type="button" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">
+            Remove Profile
+          </button>
+        </div>
+
+        <!-- Borrowing History for this Child -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-base text-slate-900">Complete Borrowing Record</h3>
+            <span id="profLoanSummary" class="text-xs font-semibold text-slate-500"></span>
+          </div>
+          <div id="profLoansList" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODAL 2: ADD / EDIT CHILD PROFILE                            -->
+  <!-- ============================================================ -->
+  <div id="studentModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="modal-panel bg-white rounded-3xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <h2 id="studentModalTitle" class="font-bold text-lg text-slate-900">Add New Child Profile</h2>
+        <button id="closeStudentModalBtn" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer">✕</button>
+      </div>
+      <form id="studentForm" class="p-6 overflow-y-auto space-y-4 text-sm">
+        <input type="hidden" id="stuIdField">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="stuName" class="block font-semibold text-slate-700 mb-1">Child's Full Name *</label>
+            <input id="stuName" type="text" required placeholder="e.g. Aarav Sharma" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuGrade" class="block font-semibold text-slate-700 mb-1">Grade *</label>
+            <select id="stuGrade" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="Grade 1">Grade 1</option>
+              <option value="Grade 2">Grade 2</option>
+              <option value="Grade 3">Grade 3</option>
+              <option value="Grade 4" selected>Grade 4</option>
+              <option value="Grade 5">Grade 5</option>
+              <option value="Grade 6">Grade 6</option>
+              <option value="Grade 7">Grade 7</option>
+              <option value="Grade 8">Grade 8</option>
+            </select>
+          </div>
+          <div>
+            <label for="stuSection" class="block font-semibold text-slate-700 mb-1">Section / Homeroom</label>
+            <input id="stuSection" type="text" placeholder="e.g. 4-A (Ms. Lin)" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuAge" class="block font-semibold text-slate-700 mb-1">Age</label>
+            <input id="stuAge" type="number" min="4" max="16" placeholder="e.g. 9" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuMaxBooks" class="block font-semibold text-slate-700 mb-1">Max Books Allowed</label>
+            <input id="stuMaxBooks" type="number" min="1" max="10" value="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuParentName" class="block font-semibold text-slate-700 mb-1">Parent / Guardian Name *</label>
+            <input id="stuParentName" type="text" required placeholder="e.g. Priya Sharma" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuParentPhone" class="block font-semibold text-slate-700 mb-1">Parent Phone *</label>
+            <input id="stuParentPhone" type="tel" required placeholder="e.g. 555-0142" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuParentEmail" class="block font-semibold text-slate-700 mb-1">Parent Email</label>
+            <input id="stuParentEmail" type="email" placeholder="parent@example.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="stuReadingLevel" class="block font-semibold text-slate-700 mb-1">Reading Level</label>
+            <input id="stuReadingLevel" type="text" placeholder="e.g. Level Q / Chapter Books" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+        </div>
+        <div>
+          <label for="stuGenres" class="block font-semibold text-slate-700 mb-1">Favorite Genres / Interests</label>
+          <input id="stuGenres" type="text" placeholder="e.g. Mystery, Science, Graphic Novels" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+        </div>
+        <div>
+          <label for="stuNotes" class="block font-semibold text-slate-700 mb-1">Librarian Notes</label>
+          <textarea id="stuNotes" rows="2" placeholder="Any special preferences, reminders, or parent notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="cancelStudentBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-semibold shadow-sm cursor-pointer">Save Child Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODAL 3: CHECKOUT / LEND A BOOK                              -->
+  <!-- ============================================================ -->
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="modal-panel bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <h2 class="font-bold text-lg text-slate-900">Lend a Book</h2>
+        <button id="closeCheckoutModalBtn" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer">✕</button>
+      </div>
+      <form id="checkoutForm" class="p-6 overflow-y-auto space-y-4 text-sm">
+        <div>
+          <label for="loanStudentSelect" class="block font-semibold text-slate-700 mb-1">Select Child *</label>
+          <select id="loanStudentSelect" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <!-- Populated dynamically -->
+          </select>
+          <p id="loanLimitWarning" class="hidden text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="loanBookTitle" class="block font-semibold text-slate-700 mb-1">Book Title *</label>
+            <input id="loanBookTitle" type="text" required placeholder="e.g. Charlotte's Web" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="loanAuthor" class="block font-semibold text-slate-700 mb-1">Author *</label>
+            <input id="loanAuthor" type="text" required placeholder="e.g. E. B. White" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="loanBookCode" class="block font-semibold text-slate-700 mb-1">Book Code / ISBN</label>
+            <input id="loanBookCode" type="text" placeholder="e.g. BK-4021" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="loanGenre" class="block font-semibold text-slate-700 mb-1">Category / Genre</label>
+            <select id="loanGenre" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="Fiction">Fiction</option>
+              <option value="Fantasy">Fantasy</option>
+              <option value="Mystery">Mystery</option>
+              <option value="Science & Nature">Science &amp; Nature</option>
+              <option value="Graphic Novel">Graphic Novel</option>
+              <option value="Biography">Biography</option>
+              <option value="History">History</option>
+              <option value="Picture Book">Picture Book</option>
+            </select>
+          </div>
+          <div>
+            <label for="loanCondition" class="block font-semibold text-slate-700 mb-1">Condition at Checkout</label>
+            <select id="loanCondition" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="Good">Good</option>
+              <option value="Like New">Like New</option>
+              <option value="Fair (Worn Cover)">Fair (Worn Cover)</option>
+            </select>
+          </div>
+          <div>
+            <label for="loanCheckoutDate" class="block font-semibold text-slate-700 mb-1">Checkout Date *</label>
+            <input id="loanCheckoutDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label for="loanDueDate" class="block font-semibold text-slate-700 mb-1">Due Date *</label>
+            <input id="loanDueDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+        </div>
+
+        <div>
+          <label for="loanNotes" class="block font-semibold text-slate-700 mb-1">Notes (Optional)</label>
+          <input id="loanNotes" type="text" placeholder="e.g. For science project" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="cancelCheckoutBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-semibold shadow-sm cursor-pointer">Confirm Checkout</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODAL 4: BACKUP, CSV EXPORT & IMPORT                         -->
+  <!-- ============================================================ -->
+  <div id="dataModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="modal-panel bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <h2 class="font-bold text-lg text-slate-900">Data Backup &amp; Export</h2>
+        <button id="closeDataModalBtn" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer">✕</button>
+      </div>
+      <div class="p-6 space-y-3 text-sm">
+        <p class="text-slate-600 text-xs leading-relaxed">
+          All student profiles and borrowing records are saved automatically in your browser. Export files anytime to share or keep a backup.
+        </p>
+
+        <button id="exportCsvBtn" type="button" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 font-semibold text-slate-800 flex items-center justify-between cursor-pointer">
+          <span>Export Borrowing Log (CSV)</span>
+          <span class="text-xs text-teal-700 font-bold">Download</span>
+        </button>
+
+        <button id="exportJsonBtn" type="button" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 font-semibold text-slate-800 flex items-center justify-between cursor-pointer">
+          <span>Export Full Library Backup (JSON)</span>
+          <span class="text-xs text-teal-700 font-bold">Download</span>
+        </button>
+
+        <label class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 font-semibold text-slate-800 flex items-center justify-between cursor-pointer">
+          <span>Import Library Backup (JSON)</span>
+          <span class="text-xs text-indigo-700 font-bold">Choose File</span>
+          <input id="importJsonInput" type="file" accept="application/json" class="hidden">
+        </label>
+
+        <div class="pt-3 border-t border-slate-100">
+          <button id="clearAllBtn" type="button" class="w-full py-2 px-4 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold text-xs cursor-pointer">
+            Clear All Library Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODAL 5: CONFIRMATION DIALOG (Replaces window.confirm)       -->
+  <!-- ============================================================ -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="modal-panel bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200">
+      <h3 id="confirmTitle" class="font-bold text-lg text-slate-900">Confirm Action</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mt-1.5 mb-5"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold cursor-pointer">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'booknest_library_v2';
+      const TODAY_STR = '2026-12-04';
+
+      const AVATAR_COLORS = [
+        'bg-teal-100 text-teal-800',
+        'bg-indigo-100 text-indigo-800',
+        'bg-amber-100 text-amber-800',
+        'bg-rose-100 text-rose-800',
+        'bg-emerald-100 text-emerald-800',
+        'bg-sky-100 text-sky-800',
+        'bg-violet-100 text-violet-800'
+      ];
+
+      function createEmptyData() {
+        return {
+          students: [],
+          loans: []
+        };
+      }
+
+      // ============================================================
+      // STATE MANAGEMENT
+      // ============================================================
+      let db = loadData();
+      let activeTab = 'loans';
+      let openProfileStudentId = null;
+      let pendingConfirmCallback = null;
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.students) && Array.isArray(parsed.loans)) {
+              return parsed;
+            }
+          }
+        } catch (e) { /* fallback to seed */ }
+        return createEmptyData();
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        } catch (e) { /* ignore storage errors */ }
+      }
+
+      // ============================================================
+      // HELPERS
+      // ============================================================
+      function getTodayStr() {
+        return TODAY_STR;
+      }
+
+      function addDays(dateStr, days) {
+        const d = new Date(`${dateStr}T00:00:00`);
+        d.setDate(d.getDate() + days);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function formatDate(dateStr) {
+        if (!dateStr) return '—';
+        const d = new Date(`${dateStr}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return dateStr;
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function getLoanStatus(loan) {
+        if (loan.returnedDate) return 'returned';
+        if (loan.dueDate < getTodayStr()) return 'overdue';
+        return 'borrowed';
+      }
+
+      function daysOverdue(dueDate) {
+        const a = new Date(`${dueDate}T00:00:00`);
+        const b = new Date(`${getTodayStr()}T00:00:00`);
+        return Math.max(0, Math.round((b - a) / 86400000));
+      }
+
+      function getInitials(name) {
+        return (name || '?')
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(p => p[0].toUpperCase())
+          .join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-700 text-white'
+          : type === 'info'
+            ? 'bg-slate-800 text-white'
+            : 'bg-teal-700 text-white';
+        el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold ${colors}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        pendingConfirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        pendingConfirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      }
+
+      function getStudentById(id) {
+        return db.students.find(s => s.id === id);
+      }
+
+      function getActiveLoansForStudent(studentId) {
+        return db.loans.filter(l => l.studentId === studentId && !l.returnedDate);
+      }
+
+      // ============================================================
+      // RENDERING
+      // ============================================================
+      function renderStats() {
+        const active = db.loans.filter(l => !l.returnedDate).length;
+        const overdue = db.loans.filter(l => getLoanStatus(l) === 'overdue').length;
+        const returned = db.loans.filter(l => !!l.returnedDate).length;
+
+        document.getElementById('statStudents').textContent = db.students.length;
+        document.getElementById('statActive').textContent = active;
+        document.getElementById('statOverdue').textContent = overdue;
+        document.getElementById('statReturned').textContent = returned;
+      }
+
+      function renderLoansTable() {
+        const query = document.getElementById('globalSearch').value.trim().toLowerCase();
+        const gradeVal = document.getElementById('gradeFilter').value;
+        const statusVal = document.getElementById('statusFilter').value;
+
+        const filtered = db.loans
+          .map(loan => ({ loan, student: getStudentById(loan.studentId), status: getLoanStatus(loan) }))
+          .filter(({ loan, student, status }) => {
+            if (!student) return false;
+            if (gradeVal !== 'all' && student.grade !== gradeVal) return false;
+            if (statusVal === 'borrowed' && status === 'returned') return false;
+            if (statusVal === 'overdue' && status !== 'overdue') return false;
+            if (statusVal === 'returned' && status !== 'returned') return false;
+            if (query) {
+              const hay = [
+                student.name, student.grade, student.section,
+                loan.bookTitle, loan.author, loan.bookCode, loan.genre
+              ].join(' ').toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const rank = { overdue: 0, borrowed: 1, returned: 2 };
+            if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+            return b.loan.checkoutDate.localeCompare(a.loan.checkoutDate);
+          });
+
+        const tbody = document.getElementById('loansTableBody');
+        const empty = document.getElementById('loansEmptyState');
+
+        if (!filtered.length) {
+          tbody.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        tbody.innerHTML = filtered.map(({ loan, student, status }) => {
+          const colorClass = AVATAR_COLORS[student.colorIdx % AVATAR_COLORS.length];
+          let statusBadge = '';
+          if (status === 'overdue') {
+            const days = daysOverdue(loan.dueDate);
+            statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Overdue (${days}d)</span>`;
+          } else if (status === 'borrowed') {
+            statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">Checked Out</span>`;
+          } else {
+            statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Returned</span>`;
+          }
+
+          const actions = status === 'returned'
+            ? `<span class="text-xs text-slate-400 font-medium">Returned ${formatDate(loan.returnedDate)}</span>`
+            : `
+              <div class="flex items-center justify-end gap-1.5">
+                <button type="button" data-action="extend" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer">+7d</button>
+                <button type="button" data-action="return" data-id="${loan.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Mark Returned</button>
+              </div>
+            `;
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition-colors">
+              <td class="py-3.5 px-4">
+                <button type="button" data-open-profile="${student.id}" class="flex items-center gap-3 text-left group cursor-pointer">
+                  <span class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 ${colorClass}">
+                    ${escapeHtml(getInitials(student.name))}
+                  </span>
+                  <div>
+                    <div class="font-bold text-slate-900 group-hover:text-teal-700 transition-colors">${escapeHtml(student.name)}</div>
+                    <div class="text-xs text-slate-500">${escapeHtml(student.grade)}${student.section ? ` · ${escapeHtml(student.section)}` : ''}</div>
+                  </div>
+                </button>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="font-semibold text-slate-900">${escapeHtml(loan.bookTitle)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(loan.author)}${loan.bookCode ? ` · <span class="font-mono">${escapeHtml(loan.bookCode)}</span>` : ''}</div>
+              </td>
+              <td class="py-3.5 px-4 text-xs">
+                <div class="text-slate-600">Out: <span class="font-medium text-slate-800">${formatDate(loan.checkoutDate)}</span></div>
+                <div class="${status === 'overdue' ? 'text-rose-600 font-bold' : 'text-slate-600'}">Due: ${formatDate(loan.dueDate)}</div>
+              </td>
+              <td class="py-3.5 px-4">${statusBadge}</td>
+              <td class="py-3.5 px-4 text-right">${actions}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderStudentsGrid() {
+        const query = document.getElementById('globalSearch').value.trim().toLowerCase();
+        const gradeVal = document.getElementById('gradeFilter').value;
+
+        const filtered = db.students
+          .filter(s => {
+            if (gradeVal !== 'all' && s.grade !== gradeVal) return false;
+            if (query) {
+              const hay = [
+                s.name, s.grade, s.section,
+                s.parentName, s.parentPhone, s.genres, s.readingLevel, s.notes
+              ].join(' ').toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        const grid = document.getElementById('studentsGrid');
+        const empty = document.getElementById('studentsEmptyState');
+
+        if (!filtered.length) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        grid.innerHTML = filtered.map(s => {
+          const allLoans = db.loans.filter(l => l.studentId === s.id);
+          const activeLoans = allLoans.filter(l => !l.returnedDate);
+          const overdueCount = activeLoans.filter(l => getLoanStatus(l) === 'overdue').length;
+          const colorClass = AVATAR_COLORS[s.colorIdx % AVATAR_COLORS.length];
+
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-teal-200 transition-all flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-2xl font-bold text-sm flex items-center justify-center shrink-0 ${colorClass}">
+                      ${escapeHtml(getInitials(s.name))}
+                    </div>
+                    <div class="min-w-0">
+                      <h3 class="font-bold text-slate-900 truncate">${escapeHtml(s.name)}</h3>
+                      <p class="text-xs text-slate-500">${escapeHtml(s.grade)}${s.section ? ` · ${escapeHtml(s.section)}` : ''}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5 text-xs text-slate-600 mb-4">
+                  <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Guardian:</span>
+                    <span class="font-medium text-slate-800 truncate">${escapeHtml(s.parentName)} (${escapeHtml(s.parentPhone)})</span>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Reading Level:</span>
+                    <span class="font-medium text-slate-800 truncate">${escapeHtml(s.readingLevel || 'Not set')}</span>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Interests:</span>
+                    <span class="font-medium text-slate-800 truncate">${escapeHtml(s.genres || '—')}</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 mb-4">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-800">
+                    ${activeLoans.length} / ${s.maxBooks || 3} Out
+                  </span>
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                    ${allLoans.length} Total Books
+                  </span>
+                  ${overdueCount > 0 ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">${overdueCount} Overdue</span>` : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+                <button type="button" data-open-profile="${s.id}" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer">
+                  View Full Record
+                </button>
+                <button type="button" data-quick-lend="${s.id}" class="py-2 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition-colors cursor-pointer">
+                  + Lend
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderProfileModal(studentId) {
+        const s = getStudentById(studentId);
+        if (!s) return;
+        openProfileStudentId = studentId;
+
+        const colorClass = AVATAR_COLORS[s.colorIdx % AVATAR_COLORS.length];
+        const avatar = document.getElementById('profAvatar');
+        avatar.className = `w-12 h-12 rounded-2xl font-bold text-lg flex items-center justify-center shrink-0 ${colorClass}`;
+        avatar.textContent = getInitials(s.name);
+
+        document.getElementById('profName').textContent = s.name;
+        document.getElementById('profMeta').textContent = `${s.grade}${s.section ? ` · ${s.section}` : ''}${s.age ? ` · Age ${s.age}` : ''}`;
+        document.getElementById('profParent').textContent = s.parentName || '—';
+        document.getElementById('profContact').textContent = [s.parentPhone, s.parentEmail].filter(Boolean).join(' · ') || '—';
+        document.getElementById('profReading').textContent = [s.readingLevel, s.genres].filter(Boolean).join(' — ') || 'Not specified';
+        document.getElementById('profLimit').textContent = `Up to ${s.maxBooks || 3} books at once`;
+        document.getElementById('profNotes').textContent = s.notes || 'No librarian notes recorded yet.';
+
+        const loans = db.loans
+          .filter(l => l.studentId === s.id)
+          .sort((a, b) => {
+            if (!a.returnedDate && b.returnedDate) return -1;
+            if (a.returnedDate && !b.returnedDate) return 1;
+            return b.checkoutDate.localeCompare(a.checkoutDate);
+          });
+
+        const activeCount = loans.filter(l => !l.returnedDate).length;
+        document.getElementById('profLoanSummary').textContent = `${activeCount} currently out · ${loans.length} total`;
+
+        const list = document.getElementById('profLoansList');
+        if (!loans.length) {
+          list.innerHTML = `<div class="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 text-center border border-slate-100">No books borrowed yet. Click <strong>+ Lend Book to Child</strong> above to record their first checkout.</div>`;
+        } else {
+          list.innerHTML = loans.map(loan => {
+            const status = getLoanStatus(loan);
+            const pill = status === 'overdue'
+              ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Overdue (${daysOverdue(loan.dueDate)}d)</span>`
+              : status === 'borrowed'
+                ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Checked Out</span>`
+                : `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Returned ${formatDate(loan.returnedDate)}</span>`;
+
+            return `
+              <div class="p-3.5 rounded-2xl border ${status === 'overdue' ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200 bg-white'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-slate-900 text-sm">${escapeHtml(loan.bookTitle)}</span>
+                    ${pill}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    ${escapeHtml(loan.author)} · ${escapeHtml(loan.genre)}${loan.bookCode ? ` · ${escapeHtml(loan.bookCode)}` : ''} · Condition: ${escapeHtml(loan.condition || 'Good')}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    Borrowed ${formatDate(loan.checkoutDate)} · Due ${formatDate(loan.dueDate)}${loan.notes ? ` · Note: ${escapeHtml(loan.notes)}` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${status !== 'returned' ? `
+                    <button type="button" data-action="extend" data-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer">+7d</button>
+                    <button type="button" data-action="return" data-id="${loan.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Return</button>
+                  ` : ''}
+                  <button type="button" data-action="delete-loan" data-id="${loan.id}" aria-label="Delete borrowing record" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs cursor-pointer">🗑️</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        document.getElementById('profileModal').classList.remove('hidden');
+      }
+
+      function renderAll() {
+        renderStats();
+        renderLoansTable();
+        renderStudentsGrid();
+        if (openProfileStudentId && !document.getElementById('profileModal').classList.contains('hidden')) {
+          if (getStudentById(openProfileStudentId)) {
+            renderProfileModal(openProfileStudentId);
+          } else {
+            document.getElementById('profileModal').classList.add('hidden');
+            openProfileStudentId = null;
+          }
+        }
+      }
+
+      // ============================================================
+      // MODALS: STUDENT FORM & CHECKOUT FORM
+      // ============================================================
+      function openStudentModal(student = null) {
+        const form = document.getElementById('studentForm');
+        form.reset();
+        document.getElementById('studentModalTitle').textContent = student ? 'Edit Child Profile' : 'Add New Child Profile';
+
+        if (student) {
+          document.getElementById('stuIdField').value = student.id;
+          document.getElementById('stuName').value = student.name;
+          document.getElementById('stuGrade').value = student.grade;
+          document.getElementById('stuSection').value = student.section || '';
+          document.getElementById('stuAge').value = student.age || '';
+          document.getElementById('stuMaxBooks').value = student.maxBooks || 3;
+          document.getElementById('stuParentName').value = student.parentName || '';
+          document.getElementById('stuParentPhone').value = student.parentPhone || '';
+          document.getElementById('stuParentEmail').value = student.parentEmail || '';
+          document.getElementById('stuReadingLevel').value = student.readingLevel || '';
+          document.getElementById('stuGenres').value = student.genres || '';
+          document.getElementById('stuNotes').value = student.notes || '';
+        } else {
+          document.getElementById('stuIdField').value = '';
+          document.getElementById('stuMaxBooks').value = 3;
+        }
+        document.getElementById('studentModal').classList.remove('hidden');
+      }
+
+      function updateCheckoutLimitWarning() {
+        const select = document.getElementById('loanStudentSelect');
+        const warn = document.getElementById('loanLimitWarning');
+        const s = getStudentById(select.value);
+        if (!s) {
+          warn.classList.add('hidden');
+          return;
+        }
+        const active = getActiveLoansForStudent(s.id).length;
+        const limit = s.maxBooks || 3;
+        if (active >= limit) {
+          warn.textContent = `Heads up: ${s.name} already has ${active} of ${limit} allowed books checked out.`;
+          warn.classList.remove('hidden');
+        } else {
+          warn.classList.add('hidden');
+        }
+      }
+
+      function openCheckoutModal(preselectedStudentId = null) {
+        if (!db.students.length) {
+          showToast('Add a child profile first before lending a book.', 'info');
+          openStudentModal();
+          return;
+        }
+        const form = document.getElementById('checkoutForm');
+        form.reset();
+
+        const select = document.getElementById('loanStudentSelect');
+        select.innerHTML = [...db.students]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.grade)}${s.section ? ` · ${escapeHtml(s.section)}` : ''})</option>`)
+          .join('');
+
+        if (preselectedStudentId && getStudentById(preselectedStudentId)) {
+          select.value = preselectedStudentId;
+        }
+
+        document.getElementById('loanCheckoutDate').value = getTodayStr();
+        document.getElementById('loanDueDate').value = addDays(getTodayStr(), 14);
+        updateCheckoutLimitWarning();
+        document.getElementById('checkoutModal').classList.remove('hidden');
+      }
+
+      // ============================================================
+      // ACTIONS: RETURN, EXTEND, DELETE, EXPORT, IMPORT
+      // ============================================================
+      function handleLoanAction(action, loanId) {
+        const loan = db.loans.find(l => l.id === loanId);
+        if (!loan) return;
+
+        if (action === 'return') {
+          loan.returnedDate = getTodayStr();
+          saveData();
+          renderAll();
+          showToast(`Marked "${loan.bookTitle}" as returned.`);
+        } else if (action === 'extend') {
+          loan.dueDate = addDays(loan.dueDate, 7);
+          saveData();
+          renderAll();
+          showToast(`Extended due date for "${loan.bookTitle}" by 7 days.`);
+        } else if (action === 'delete-loan') {
+          openConfirm(
+            'Delete Borrowing Record?',
+            `Remove "${loan.bookTitle}" from this child's borrowing history? This cannot be undone.`,
+            () => {
+              db.loans = db.loans.filter(l => l.id !== loanId);
+              saveData();
+              renderAll();
+              showToast('Borrowing record deleted.', 'info');
+            }
+          );
+        }
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCsv() {
+        const headers = ['Child Name', 'Grade', 'Section', 'Parent Name', 'Parent Phone', 'Book Title', 'Author', 'Book Code', 'Genre', 'Checkout Date', 'Due Date', 'Returned Date', 'Status'];
+        const rows = db.loans.map(l => {
+          const s = getStudentById(l.studentId) || {};
+          return [
+            s.name || '', s.grade || '', s.section || '',
+            s.parentName || '', s.parentPhone || '',
+            l.bookTitle, l.author, l.bookCode || '', l.genre || '',
+            l.checkoutDate, l.dueDate, l.returnedDate || '', getLoanStatus(l)
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+        });
+        downloadFile(`library_borrowing_log_${getTodayStr()}.csv`, [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+        showToast('Exported CSV borrowing log.');
+      }
+
+      function exportJson() {
+        downloadFile(`booknest_backup_${getTodayStr()}.json`, JSON.stringify(db, null, 2), 'application/json');
+        showToast('Exported full JSON library backup.');
+      }
+
+      // ============================================================
+      // EVENT LISTENERS
+      // ============================================================
+      function switchTab(tab) {
+        activeTab = tab;
+        const isLoans = tab === 'loans';
+        document.getElementById('viewLoans').classList.toggle('hidden', !isLoans);
+        document.getElementById('viewStudents').classList.toggle('hidden', isLoans);
+        document.getElementById('statusFilter').classList.toggle('hidden', !isLoans);
+
+        const tabLoans = document.getElementById('tabLoans');
+        const tabStudents = document.getElementById('tabStudents');
+        tabLoans.setAttribute('aria-selected', String(isLoans));
+        tabStudents.setAttribute('aria-selected', String(!isLoans));
+
+        tabLoans.className = isLoans
+          ? 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition-all cursor-pointer'
+          : 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        tabStudents.className = !isLoans
+          ? 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition-all cursor-pointer'
+          : 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+      }
+
+      document.getElementById('tabLoans').addEventListener('click', () => switchTab('loans'));
+      document.getElementById('tabStudents').addEventListener('click', () => switchTab('students'));
+
+      document.getElementById('globalSearch').addEventListener('input', renderAll);
+      document.getElementById('gradeFilter').addEventListener('change', renderAll);
+      document.getElementById('statusFilter').addEventListener('change', renderAll);
+
+      // Header buttons
+      document.getElementById('openAddStudentBtn').addEventListener('click', () => openStudentModal(null));
+      document.getElementById('openCheckoutBtn').addEventListener('click', () => openCheckoutModal(null));
+      document.getElementById('openDataModalBtn').addEventListener('click', () => {
+        document.getElementById('dataModal').classList.remove('hidden');
+      });
+
+      // Delegated clicks inside Loans table, Students grid, and Profile modal
+      document.addEventListener('click', (e) => {
+        const profileBtn = e.target.closest('[data-open-profile]');
+        if (profileBtn) {
+          renderProfileModal(profileBtn.dataset.openProfile);
+          return;
+        }
+        const quickLend = e.target.closest('[data-quick-lend]');
+        if (quickLend) {
+          openCheckoutModal(quickLend.dataset.quickLend);
+          return;
+        }
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          handleLoanAction(actionBtn.dataset.action, actionBtn.dataset.id);
+        }
+      });
+
+      // Profile Modal controls
+      document.getElementById('closeProfileModalBtn').addEventListener('click', () => {
+        document.getElementById('profileModal').classList.add('hidden');
+        openProfileStudentId = null;
+      });
+      document.getElementById('profLendBookBtn').addEventListener('click', () => {
+        if (openProfileStudentId) openCheckoutModal(openProfileStudentId);
+      });
+      document.getElementById('profEditBtn').addEventListener('click', () => {
+        const s = getStudentById(openProfileStudentId);
+        if (s) openStudentModal(s);
+      });
+      document.getElementById('profDeleteBtn').addEventListener('click', () => {
+        const s = getStudentById(openProfileStudentId);
+        if (!s) return;
+        openConfirm(
+          `Remove ${s.name}?`,
+          `This will permanently delete ${s.name}'s profile and all of their borrowing history.`,
+          () => {
+            db.students = db.students.filter(item => item.id !== s.id);
+            db.loans = db.loans.filter(l => l.studentId !== s.id);
+            saveData();
+            document.getElementById('profileModal').classList.add('hidden');
+            openProfileStudentId = null;
+            renderAll();
+            showToast(`Removed ${s.name}'s profile.`, 'info');
+          }
+        );
+      });
+
+      // Student Modal controls & submit
+      document.getElementById('closeStudentModalBtn').addEventListener('click', () => {
+        document.getElementById('studentModal').classList.add('hidden');
+      });
+      document.getElementById('cancelStudentBtn').addEventListener('click', () => {
+        document.getElementById('studentModal').classList.add('hidden');
+      });
+      document.getElementById('studentForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const existingId = document.getElementById('stuIdField').value;
+        const payload = {
+          name: document.getElementById('stuName').value.trim(),
+          grade: document.getElementById('stuGrade').value,
+          section: document.getElementById('stuSection').value.trim(),
+          age: document.getElementById('stuAge').value ? Number(document.getElementById('stuAge').value) : null,
+          maxBooks: Math.max(1, Number(document.getElementById('stuMaxBooks').value) || 3),
+          parentName: document.getElementById('stuParentName').value.trim(),
+          parentPhone: document.getElementById('stuParentPhone').value.trim(),
+          parentEmail: document.getElementById('stuParentEmail').value.trim(),
+          readingLevel: document.getElementById('stuReadingLevel').value.trim(),
+          genres: document.getElementById('stuGenres').value.trim(),
+          notes: document.getElementById('stuNotes').value.trim()
+        };
+
+        if (existingId) {
+          const idx = db.students.findIndex(s => s.id === existingId);
+          if (idx !== -1) {
+            db.students[idx] = { ...db.students[idx], ...payload };
+            showToast(`Updated ${payload.name}'s profile.`);
+          }
+        } else {
+          const newStudent = {
+            id: `stu-${Date.now()}`,
+            colorIdx: db.students.length % AVATAR_COLORS.length,
+            ...payload
+          };
+          db.students.push(newStudent);
+          showToast(`Added ${payload.name} to the library.`);
+        }
+
+        saveData();
+        document.getElementById('studentModal').classList.add('hidden');
+        renderAll();
+      });
+
+      // Checkout Modal controls & submit
+      document.getElementById('closeCheckoutModalBtn').addEventListener('click', () => {
+        document.getElementById('checkoutModal').classList.add('hidden');
+      });
+      document.getElementById('cancelCheckoutBtn').addEventListener('click', () => {
+        document.getElementById('checkoutModal').classList.add('hidden');
+      });
+      document.getElementById('loanStudentSelect').addEventListener('change', updateCheckoutLimitWarning);
+      document.getElementById('checkoutForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const studentId = document.getElementById('loanStudentSelect').value;
+        const student = getStudentById(studentId);
+        if (!student) return;
+
+        const newLoan = {
+          id: `loan-${Date.now()}`,
+          studentId,
+          bookTitle: document.getElementById('loanBookTitle').value.trim(),
+          author: document.getElementById('loanAuthor').value.trim(),
+          bookCode: document.getElementById('loanBookCode').value.trim(),
+          genre: document.getElementById('loanGenre').value,
+          condition: document.getElementById('loanCondition').value,
+          checkoutDate: document.getElementById('loanCheckoutDate').value,
+          dueDate: document.getElementById('loanDueDate').value,
+          returnedDate: null,
+          notes: document.getElementById('loanNotes').value.trim()
+        };
+
+        db.loans.unshift(newLoan);
+        saveData();
+        document.getElementById('checkoutModal').classList.add('hidden');
+        renderAll();
+        showToast(`Lent "${newLoan.bookTitle}" to ${student.name}.`);
+      });
+
+      // Data Modal controls
+      document.getElementById('closeDataModalBtn').addEventListener('click', () => {
+        document.getElementById('dataModal').classList.add('hidden');
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed.students) || !Array.isArray(parsed.loans)) {
+              throw new Error('Invalid format');
+            }
+            db = parsed;
+            saveData();
+            document.getElementById('dataModal').classList.add('hidden');
+            renderAll();
+            showToast(`Imported ${db.students.length} children and ${db.loans.length} records.`);
+          } catch (err) {
+            showToast('Could not read backup file. Please use a valid JSON backup.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        openConfirm(
+          'Clear All Library Data?',
+          'This permanently deletes all registered children and borrowing records from this browser.',
+          () => {
+            db = createEmptyData();
+            saveData();
+            document.getElementById('dataModal').classList.add('hidden');
+            renderAll();
+            showToast('Cleared all library records.', 'info');
+          }
+        );
+      });
+
+      // Confirm dialog controls
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = pendingConfirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+
+      // Close modals on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        ['confirmModal', 'checkoutModal', 'studentModal', 'dataModal', 'profileModal'].forEach(id => {
+          document.getElementById(id).classList.add('hidden');
+        });
+        openProfileStudentId = null;
+      });
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
